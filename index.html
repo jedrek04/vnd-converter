@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VND Converter</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VND">
+<meta name="theme-color" content="#0b0d10">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:dark;--bg:#0b0d10;--card:#15181e;--line:#262b34;--text:#f2f4f7;--mut:#8b93a1;--acc:#4ade80}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,system-ui,sans-serif;min-height:100vh;
+ padding:calc(20px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom))}
+main{max-width:420px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+h1{font-size:15px;font-weight:600;color:var(--mut);display:flex;justify-content:space-between;align-items:center}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
+.lab{font-size:13px;color:var(--mut)}
+.row{display:flex;align-items:center;gap:8px}
+input{flex:1;width:100%;min-width:0;background:none;border:0;outline:0;color:var(--text);font-family:inherit;font-size:40px;font-weight:600;font-variant-numeric:tabular-nums}
+input::placeholder{color:#444b57}
+.card:focus-within{border-color:var(--acc)}
+button{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:12px;font-family:inherit;font-size:15px;font-weight:500;min-height:44px;touch-action:manipulation}
+button:active{background:var(--line)}
+#clear{width:44px;border-radius:99px;color:var(--mut)}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.out{font-size:36px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.out small{font-size:18px;color:var(--mut);font-weight:500;margin-left:6px}
+.rate{font-size:13px;color:var(--mut);margin-top:4px}
+</style>
+</head>
+<body>
+<main>
+ <h1>VND Converter</h1>
+ <section class="card">
+  <label class="lab" for="vnd">Vietnamese dong (VND)</label>
+  <div class="row">
+   <input id="vnd" inputmode="numeric" autocomplete="off" placeholder="0">
+   <button id="clear" aria-label="Clear">✕</button>
+  </div>
+ </section>
+ <div class="chips">
+  <button data-v="50000">50k</button><button data-v="100000">100k</button>
+  <button data-v="500000">500k</button><button data-v="1000000">1M</button>
+ </div>
+ <section class="card">
+  <div class="lab">🇵🇱 Polish złoty</div>
+  <div class="out"><span id="pln">—</span><small>PLN</small></div>
+  <div class="rate" id="plnRate"></div>
+ </section>
+ <section class="card">
+  <div class="lab">🇪🇺 Euro</div>
+  <div class="out"><span id="eur">—</span><small>EUR</small></div>
+  <div class="rate" id="eurRate"></div>
+ </section>
+ <p class="rate" style="text-align:center" id="status">Loading rates…</p>
+</main>
+<script>
+const URLS=['https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/vnd.json',
+ 'https://latest.currency-api.pages.dev/v1/currencies/vnd.json'];
+const $=id=>document.getElementById(id);
+const money=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const load=k=>{try{return localStorage.getItem(k)}catch{return null}};
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+const valid=r=>r&&r.pln>0&&r.eur>0&&typeof r.date==='string';
+let rates=null, failed=false;
+try{const r=JSON.parse(load('rates'));if(valid(r))rates=r}catch{}
+let digits=load('digits')??'100000';
+function render(){
+ $('vnd').value=digits.replace(/\B(?=(\d{3})+(?!\d))/g,',');
+ for(const c of ['pln','eur']){
+  $(c).textContent=rates?money.format(+digits*rates[c]):'—';
+  $(c+'Rate').textContent=rates?`10,000 VND = ${money.format(1e4*rates[c])} ${c.toUpperCase()}`:'';
+ }
+ $('status').textContent=rates
+  ?`Rates from ${rates.date}${failed?' · offline, using saved rates':''}`
+  :failed?'Could not load rates. Check your connection.':'Loading rates…';
+}
+function set(v){digits=String(v).replace(/\D/g,'').replace(/^0+/,'').slice(0,12);save('digits',digits);render()}
+async function refresh(){
+ for(const u of URLS){
+  try{
+   const res=await fetch(u,{cache:'no-cache',signal:AbortSignal.timeout(8000)});
+   if(!res.ok)continue;
+   const d=await res.json(), r={date:d.date,pln:d.vnd?.pln,eur:d.vnd?.eur};
+   if(!valid(r))continue;
+   rates=r;failed=false;save('rates',JSON.stringify(r));render();return;
+  }catch{}
+ }
+ failed=true;render();
+}
+$('vnd').addEventListener('input',e=>set(e.target.value));
+$('clear').onclick=()=>{set('');$('vnd').focus()};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>set(b.dataset.v));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();refresh();
+</script>
+</body>
+</html>
