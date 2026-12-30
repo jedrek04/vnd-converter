@@ -74,7 +74,7 @@ const valid=r=>r&&r.pln>0&&r.eur>0&&typeof r.date==='string';
 let rates=null, failed=false;
 try{const r=JSON.parse(load('rates'));if(valid(r))rates=r}catch{}
 // The amount is typed in thousands: "50" means 50,000 VND.
-let digits=load('thousands')??String(Math.round((load('digits')??100000)/1000)||'');
+let digits='';
 const ruler=document.createElement('canvas').getContext('2d');
 function fit(){
  const i=$('vnd'), st=getComputedStyle(i);
@@ -93,7 +93,7 @@ function render(){
   ?`Rates from ${rates.date}${failed?' · offline, using saved rates':''}`
   :failed?'Could not load rates. Check your connection.':'Loading rates…';
 }
-function set(v){digits=String(v).replace(/\D/g,'').replace(/^0+/,'').slice(0,7);save('thousands',digits);render()}
+function set(v){digits=String(v).replace(/\D/g,'').replace(/^0+/,'').slice(0,7);render()}
 async function refresh(){
  for(const u of URLS){
   try{
