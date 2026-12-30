@@ -1,5 +1,5 @@
 // Network first, cached copy when offline. Rates are kept by the page itself.
-const CACHE='app-v2', FILES=['./','index.html','manifest.webmanifest','icon-v2.png'];
+const CACHE='app-v3', FILES=['./','index.html','manifest.webmanifest','apple-touch-icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));
 self.addEventListener('fetch',e=>{
  if(new URL(e.request.url).origin!==location.origin)return;
